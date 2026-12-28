@@ -1,0 +1,15 @@
+.env
+.deps/
+build/
+dist/
+runtime/
+*.o
+*.elf
+*.bin
+*.ffpkg
+*.ffpfsc
+*.pkg
+*.zip
+*.rar
+.DS_Store
+Thumbs.db
