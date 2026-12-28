@@ -1,0 +1,139 @@
+name: Build & Release LukaTV PS5
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional tag to create/update a GitHub Release (e.g. v1.0.0.09). Leave empty for artifact-only build."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    name: Build ZIP & Publish Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install native toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang-18 lld-18 llvm-18 make pkg-config tar unzip wget zip
+
+      - name: Cache PS5 SDK and PacBrew dependencies
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: ps5-deps-${{ hashFiles('tools/setup-native-dependencies.sh', 'tools/setup-pacbrew-dependencies.sh', '.env.example') }}
+
+      - name: Prepare .env from .env.example
+        run: cp .env.example .env
+
+      - name: Build clean-room runtime shim
+        run: make libc
+
+      - name: Build LukaTV PS5 app folder
+        run: make app
+
+      - name: Package ZIP archive & compute checksum
+        id: pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          TITLE_ID=$(python3 -c 'import json; print(json.load(open("sce_sys/param.json"))["titleId"])')
+          ZIP_NAME="LukaTV-PS5-${TITLE_ID}.zip"
+          cd dist
+          rm -f -- "$ZIP_NAME"
+          zip -r -9 "$ZIP_NAME" "$TITLE_ID"
+          ZIP_SHA256=$(sha256sum "$ZIP_NAME" | cut -d ' ' -f 1 | tr '[:lower:]' '[:upper:]')
+          ZIP_SIZE=$(stat -c %s "$ZIP_NAME")
+          echo "TITLE_ID=$TITLE_ID" >> "$GITHUB_ENV"
+          echo "ZIP_NAME=$ZIP_NAME" >> "$GITHUB_ENV"
+          echo "ZIP_SHA256=$ZIP_SHA256" >> "$GITHUB_ENV"
+          echo "ZIP_SIZE=$ZIP_SIZE" >> "$GITHUB_ENV"
+          echo "Packaged dist/$ZIP_NAME ($ZIP_SIZE bytes, SHA-256: $ZIP_SHA256)"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: dist/${{ env.ZIP_NAME }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release with Changelog
+        if: github.ref_type == 'tag' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            RELEASE_TAG="$GITHUB_REF_NAME"
+          else
+            RELEASE_TAG="$INPUT_TAG"
+          fi
+
+          PREV_TAG=$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || git tag --sort=-v:refname | grep -Fxv "$RELEASE_TAG" | head -n 1 || true)
+
+          if [[ -n "$PREV_TAG" ]]; then
+            CHANGELOG=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (\`%h\`)" --no-merges)
+            COMPARE_LINE=""
+            if [[ -n "$CHANGELOG" ]]; then
+              COMPARE_LINE=$'\n\n**Full Changelog:** https://github.com/'"${GITHUB_REPOSITORY}"'/compare/'"${PREV_TAG}"'...'"${RELEASE_TAG}"
+            else
+              CHANGELOG="- Maintenance release."
+            fi
+          else
+            CHANGELOG=$(git log --pretty=format:"- %s (\`%h\`)" --no-merges -n 30)
+            COMPARE_LINE=""
+          fi
+
+          cat > release_notes.md <<EOF
+          ## LukaTV for PS5 ${RELEASE_TAG} (${TITLE_ID})
+
+          ### Changelog
+          ${CHANGELOG}${COMPARE_LINE}
+
+          ### Installation (ZIP Only)
+          1. Download **\`${ZIP_NAME}\`** from the assets below.
+          2. Extract the archive to get the **\`${TITLE_ID}/\`** folder (containing \`eboot.bin\`, \`sce_sys/\`, \`sce_module/\`, and \`assets/\`).
+          3. Copy the entire **\`${TITLE_ID}/\`** folder to \`/data/homebrew/${TITLE_ID}/\` on your jailbroken PS5 via **FTP** (e.g. \`ftpsrv\` + FileZilla) or **USB** (using **PS5-Xplorer** / **Itemzflow** file manager).
+          4. Launch **LukaTV** from **Itemzflow**, **WebSRV / Homebrew Launcher**, or your PS5 homebrew loader.
+
+          ### Artifact & Checksum
+          | File | Size | SHA-256 |
+          | :--- | ---: | :--- |
+          | \`${ZIP_NAME}\` | \`${ZIP_SIZE}\` bytes | \`${ZIP_SHA256}\` |
+
+          ### Support Development (Optional Donations)
+          - **InstaPay (150 EGP):** [Donate via InstaPay](https://ipn.eg/S/m01098840711/instapay/6fCMPv)
+          - **PayPal (\$5 USD):** [Donate via PayPal](https://paypal.me/MNasr2019)
+          EOF
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "LukaTV for PS5 ${RELEASE_TAG} (${TITLE_ID})" \
+              --notes-file release_notes.md
+            gh release upload "$RELEASE_TAG" "dist/${ZIP_NAME}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "dist/${ZIP_NAME}" \
+              --title "LukaTV for PS5 ${RELEASE_TAG} (${TITLE_ID})" \
+              --notes-file release_notes.md
+          fi

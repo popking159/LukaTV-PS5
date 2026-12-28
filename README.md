@@ -23,6 +23,13 @@
 
 No activation lock is required to use the PS5 version (an optional donation QR screen is available via `[Triangle]`).
 
+### Support Development (Optional Donations)
+
+If you enjoy **LukaTV for PS5**, you can support future updates via:
+
+- <img src="assets/icons/instapay.png" width="18" height="18" align="absmiddle" alt="InstaPay" /> **InstaPay (150 EGP):** [Donate via InstaPay](https://ipn.eg/S/m01098840711/instapay/6fCMPv)
+- <img src="assets/icons/paypal.png" width="18" height="18" align="absmiddle" alt="PayPal" /> **PayPal ($5 USD):** [Donate via PayPal](https://paypal.me/MNasr2019)
+
 ---
 
 ## Key Features
@@ -55,15 +62,14 @@ No activation lock is required to use the PS5 version (an optional donation QR s
 
 ## Download & Installation
 
-Grab the latest release from **[GitHub Releases](https://github.com/popking159/LukaTV-PS5/releases/latest)**.
+Grab the latest **`LukaTV-PS5-PPSA99100.zip`** from **[GitHub Releases](https://github.com/popking159/LukaTV-PS5/releases/latest)**.
 
-### Option 1 — FFPKG Image (`PPSA99100.ffpkg`)
-Copy `PPSA99100.ffpkg` to your PS5 and install/mount it using your FFPKG / homebrew loader.
-
-### Option 2 — App Folder (`LukaTV-PS5-PPSA99100.zip`)
-1. Extract `LukaTV-PS5-PPSA99100.zip`.
-2. Copy the extracted `PPSA99100` folder to `/data/homebrew/PPSA99100/` on your PS5 via FTP or USB.
-3. Launch **LukaTV** from the PS5 home screen (or via your homebrew launcher).
+1. Download **`LukaTV-PS5-PPSA99100.zip`** from the latest release.
+2. Extract the archive to obtain the **`PPSA99100/`** folder (containing `eboot.bin`, `sce_sys/`, `sce_module/`, and `assets/`).
+3. Copy the entire **`PPSA99100/`** folder to `/data/homebrew/PPSA99100/` on your jailbroken PS5 via:
+   - **FTP** (e.g. `ftpsrv` + FileZilla), or
+   - **USB** (using **PS5-Xplorer** or **Itemzflow** file manager).
+4. Launch **LukaTV** from **Itemzflow**, **WebSRV / Homebrew Launcher**, or your PS5 homebrew loader.
 
 ---
 
@@ -127,10 +133,16 @@ cp .env.example .env
 make deps      # Fetch native PS5 dependencies into .deps/
 make pacbrew   # Fetch pinned PacBrew ports sysroot (FFmpeg, cURL, FreeType, etc.)
 make app       # Build dist/PPSA99100/ (eboot.bin + assets + sce_sys + sce_module)
-make ffpkg     # Build dist/PPSA99100.ffpkg (UFS2 image)
+cd dist && zip -r -9 LukaTV-PS5-PPSA99100.zip PPSA99100
 ```
 
 For Windows users running WSL2, `build.ps1` wraps the same build pipeline.
+
+### Automated Releases (GitHub Actions)
+
+This repository includes [`.github/workflows/release.yml`](.github/workflows/release.yml):
+- **Push a tag** matching `v*` (e.g. `git tag v1.0.0.09 && git push origin v1.0.0.09`) to automatically build `LukaTV-PS5-PPSA99100.zip` and publish a GitHub Release with an auto-generated **Changelog**, installation guide, SHA-256 checksum, and donation links.
+- Or run it manually from the **[Actions tab](https://github.com/popking159/LukaTV-PS5/actions)** (optionally specify `release_tag` to publish a release; leave blank to upload a build artifact only).
 
 ---
 
