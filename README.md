@@ -23,14 +23,7 @@
 
 No activation lock is required to use the PS5 version (an optional donation QR screen is available via `[Triangle]`).
 
-### Support Development (Optional Donations)
 
-If you enjoy **LukaTV for PS5**, you can support future updates via:
-
-- <img src="assets/icons/instapay.png" width="18" height="18" align="absmiddle" alt="InstaPay" /> **InstaPay (150 EGP):** [Donate via InstaPay](https://ipn.eg/S/m01098840711/instapay/6fCMPv)
-- <img src="assets/icons/paypal.png" width="18" height="18" align="absmiddle" alt="PayPal" /> **PayPal ($5 USD):** [Donate via PayPal](https://paypal.me/MNasr2019)
-
----
 
 ## Key Features
 
